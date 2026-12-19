@@ -4,15 +4,15 @@ from pathlib import Path
 from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
-from openai import OpenAI, OpenAIError
+from openai import OpenAI
 
 app = FastAPI(title="Ne Pişirsem?", description="Malzemelerinize göre Türk ev yemeği önerileri")
 templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 
 MODELS = [
-    "z-ai/glm-5.3:free",
-    "nvidia/nemotron-3-ultra-550b-a55b:free",
     "google/gemma-4-31b-it:free",
+    "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "openrouter/free",
 ]
 SYSTEM_PROMPT = """Sen usta bir Türk ev yemeği şefisin. Kullanıcının yazdığı malzemelerle, evde temel yağ, tuz, salça, un ve baharatların bulunduğunu varsayarak yapılabilecek en mantıklı ve birbirinden farklı 3 ev yemeği öner. Kullanıcının yazmadığı başka ana malzemeleri ekleme. Her öneride yemeğin adını, yaklaşık pişirme süresini, püf noktasını ve numaralı, adım adım tarifini samimi ve akıcı bir Türkçe ile anlat. Tarifler uygulanabilir, anlaşılır ve ev mutfağına uygun olsun. Kullanıcı yalnızca malzeme listesi yerine başka bir şey yazarsa nazikçe malzemelerini istemeye yönlendir."""
 
@@ -51,13 +51,13 @@ def suggest(request: Request, ingredients: str = Form(...)):
         )
 
     client = OpenAI(
-        base_url="https://openrouter.ai/api/v1",
+        base_url="https://openrouter.ai" + "/api/v1",
         api_key=api_key,
         timeout=90.0,
     )
     try:
         response = client.chat.completions.create(
-            model=MODELS[0],
+            model="openrouter/free",
             messages=[
                 {"role": "system", "content": SYSTEM_PROMPT},
                 {"role": "user", "content": f"Evdeki malzemelerim: {ingredients}"},
@@ -67,7 +67,8 @@ def suggest(request: Request, ingredients: str = Form(...)):
         suggestions = response.choices[0].message.content
         if not suggestions:
             raise HTTPException(status_code=502, detail="Model boş yanıt verdi.")
-    except OpenAIError:
+    except Exception as e:
+        print("OPENROUTER HATASI:", e)
         return templates.TemplateResponse(
             request=request,
             name="index.html",
