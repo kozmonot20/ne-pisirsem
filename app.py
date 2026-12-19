@@ -1,0 +1,86 @@
+import os
+from pathlib import Path
+
+from fastapi import FastAPI, Form, HTTPException, Request
+from fastapi.responses import HTMLResponse
+from fastapi.templating import Jinja2Templates
+from openai import OpenAI, OpenAIError
+
+app = FastAPI(title="Ne Pişirsem?", description="Malzemelerinize göre Türk ev yemeği önerileri")
+templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
+
+MODELS = [
+    "z-ai/glm-5.3:free",
+    "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "google/gemma-4-31b-it:free",
+]
+SYSTEM_PROMPT = """Sen usta bir Türk ev yemeği şefisin. Kullanıcının yazdığı malzemelerle, evde temel yağ, tuz, salça, un ve baharatların bulunduğunu varsayarak yapılabilecek en mantıklı ve birbirinden farklı 3 ev yemeği öner. Kullanıcının yazmadığı başka ana malzemeleri ekleme. Her öneride yemeğin adını, yaklaşık pişirme süresini, püf noktasını ve numaralı, adım adım tarifini samimi ve akıcı bir Türkçe ile anlat. Tarifler uygulanabilir, anlaşılır ve ev mutfağına uygun olsun. Kullanıcı yalnızca malzeme listesi yerine başka bir şey yazarsa nazikçe malzemelerini istemeye yönlendir."""
+
+
+@app.get("/", response_class=HTMLResponse)
+def home(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="index.html",
+        context={"ingredients": "", "suggestions": None, "error": None},
+    )
+
+
+@app.post("/", response_class=HTMLResponse)
+def suggest(request: Request, ingredients: str = Form(...)):
+    ingredients = ingredients.strip()
+    if not ingredients:
+        return templates.TemplateResponse(
+            request=request,
+            name="index.html",
+            context={"ingredients": "", "suggestions": None, "error": "Önce evdeki malzemeleri yazın."},
+            status_code=400,
+        )
+
+    api_key = os.environ.get("OPENROUTER_API_KEY")
+    if not api_key:
+        return templates.TemplateResponse(
+            request=request,
+            name="index.html",
+            context={
+                "ingredients": ingredients,
+                "suggestions": None,
+                "error": "Uygulama henüz OpenRouter API anahtarıyla yapılandırılmamış. Lütfen daha sonra tekrar deneyin.",
+            },
+            status_code=503,
+        )
+
+    client = OpenAI(
+        base_url="https://openrouter.ai/api/v1",
+        api_key=api_key,
+        timeout=90.0,
+    )
+    try:
+        response = client.chat.completions.create(
+            model=MODELS[0],
+            messages=[
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": f"Evdeki malzemelerim: {ingredients}"},
+            ],
+            extra_body={"models": MODELS},
+        )
+        suggestions = response.choices[0].message.content
+        if not suggestions:
+            raise HTTPException(status_code=502, detail="Model boş yanıt verdi.")
+    except OpenAIError:
+        return templates.TemplateResponse(
+            request=request,
+            name="index.html",
+            context={
+                "ingredients": ingredients,
+                "suggestions": None,
+                "error": "Şu anda öneri alınamadı. Biraz sonra yeniden deneyin.",
+            },
+            status_code=502,
+        )
+
+    return templates.TemplateResponse(
+        request=request,
+        name="index.html",
+        context={"ingredients": ingredients, "suggestions": suggestions, "error": None},
+    )

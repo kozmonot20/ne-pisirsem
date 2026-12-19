@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#fffaf2">
+  <title>Ne Pişirsem? | Evde ne varsa</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: ui-rounded, "Trebuchet MS", system-ui, sans-serif; }
+    .mic-pulse { animation: pulse 1.4s ease-in-out infinite; }
+    @keyframes pulse { 50% { box-shadow: 0 0 0 10px rgba(220, 92, 54, .16); } }
+  </style>
+</head>
+<body class="min-h-screen bg-[#fffaf2] text-[#35271f]">
+  <main class="mx-auto w-full max-w-3xl px-4 py-8 sm:px-8 sm:py-14">
+    <header class="mb-8 text-center sm:mb-10">
+      <div class="mb-3 text-5xl" aria-hidden="true">🍲</div>
+      <h1 class="text-4xl font-extrabold tracking-tight text-[#a8442b] sm:text-5xl">Ne Pişirsem?</h1>
+      <p class="mt-3 text-lg text-[#715d51] sm:text-xl">Evde ne varsa yaz, sana güzel bir yemek bulalım.</p>
+    </header>
+
+    <form method="post" action="/" class="rounded-3xl border border-[#f0dfcc] bg-white p-5 shadow-lg shadow-[#805c3b]/10 sm:p-8">
+      <label for="ingredients" class="mb-3 block text-xl font-bold sm:text-2xl">Evde hangi malzemeler var?</label>
+      <div class="flex items-stretch gap-3">
+        <textarea id="ingredients" name="ingredients" rows="4" required placeholder="Örnek: patates, soğan, kıyma..." class="min-h-32 flex-1 resize-y rounded-2xl border-2 border-[#ead9c8] bg-[#fffdf9] p-4 text-lg leading-relaxed placeholder:text-[#aa998c] focus:border-[#c65336] focus:outline-none focus:ring-4 focus:ring-[#c65336]/10 sm:text-xl">{{ ingredients }}</textarea>
+        <button id="mic" type="button" aria-label="Türkçe sesle malzeme ekle" title="Sesle malzeme ekle" class="flex w-16 shrink-0 flex-col items-center justify-center gap-1 self-start rounded-2xl bg-[#fff0e8] px-2 py-4 text-3xl text-[#b34b30] transition hover:bg-[#ffe2d4] focus:outline-none focus:ring-4 focus:ring-[#c65336]/20 sm:w-20 sm:text-4xl">
+          <span aria-hidden="true">🎙️</span><span class="text-xs font-bold sm:text-sm">Konuş</span>
+        </button>
+      </div>
+      <p id="mic-status" role="status" aria-live="polite" class="mt-2 min-h-6 text-sm text-[#715d51]"></p>
+
+      <fieldset class="mt-5">
+        <legend class="mb-3 text-base font-semibold text-[#715d51] sm:text-lg">Dokunarak malzeme ekle:</legend>
+        <div class="flex flex-wrap gap-2.5">
+          {% for item in ["Patates", "Kıyma", "Tavuk", "Soğan", "Mercimek", "Makarna", "Kabak", "Pirinç"] %}
+          <button type="button" data-ingredient="{{ item }}" class="rounded-full border border-[#efd9c5] bg-[#fff8ef] px-4 py-2.5 text-base font-semibold text-[#70462f] transition hover:border-[#c65336] hover:bg-[#fff0e6] focus:outline-none focus:ring-4 focus:ring-[#c65336]/20 sm:text-lg">+ {{ item }}</button>
+          {% endfor %}
+        </div>
+      </fieldset>
+
+      <button type="submit" class="mt-7 min-h-16 w-full rounded-2xl bg-[#b54c32] px-6 py-4 text-xl font-extrabold text-white shadow-md shadow-[#b54c32]/20 transition hover:bg-[#963b27] focus:outline-none focus:ring-4 focus:ring-[#b54c32]/30 active:scale-[.99] sm:text-2xl">🍽️ &nbsp; Yemek Öner</button>
+    </form>
+
+    {% if error %}
+    <div role="alert" class="mt-6 rounded-2xl border border-red-200 bg-red-50 p-5 text-lg font-medium text-red-800">{{ error }}</div>
+    {% endif %}
+
+    {% if suggestions %}
+    <section aria-labelledby="result-title" class="mt-8 rounded-3xl border border-[#f0dfcc] bg-white p-5 shadow-lg shadow-[#805c3b]/10 sm:p-8">
+      <h2 id="result-title" class="mb-5 text-2xl font-extrabold text-[#a8442b] sm:text-3xl">Sana özel yemek önerileri 💛</h2>
+      <div class="whitespace-pre-wrap break-words text-lg leading-8 text-[#49382e] sm:text-xl sm:leading-9">{{ suggestions }}</div>
+    </section>
+    {% endif %}
+
+    <footer class="mt-8 text-center text-sm text-[#89776b]">Afiyet olsun, sevgiyle pişirildi. 💛</footer>
+  </main>
+  <script>
+    const ingredientsBox = document.getElementById('ingredients');
+    document.querySelectorAll('[data-ingredient]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const ingredient = button.dataset.ingredient;
+        const current = ingredientsBox.value.trim();
+        const alreadyAdded = current.toLocaleLowerCase('tr').split(/[,;\n]+/).map((part) => part.trim()).includes(ingredient.toLocaleLowerCase('tr'));
+        if (!alreadyAdded) ingredientsBox.value = current ? `${current}, ${ingredient}` : ingredient;
+        ingredientsBox.focus();
+      });
+    });
+
+    const micButton = document.getElementById('mic');
+    const micStatus = document.getElementById('mic-status');
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      micButton.addEventListener('click', () => {
+        micStatus.textContent = 'Sesle yazma bu tarayıcıda desteklenmiyor. Lütfen malzemeleri yazın.';
+      });
+    } else {
+      const recognition = new SpeechRecognition();
+      recognition.lang = 'tr-TR';
+      recognition.interimResults = false;
+      recognition.continuous = false;
+      micButton.addEventListener('click', () => {
+        micStatus.textContent = 'Dinliyorum... Malzemelerinizi söyleyin.';
+        micButton.classList.add('mic-pulse');
+        recognition.start();
+      });
+      recognition.addEventListener('result', (event) => {
+        const spoken = event.results[0][0].transcript.trim();
+        if (spoken) ingredientsBox.value = ingredientsBox.value.trim() ? `${ingredientsBox.value.trim()}, ${spoken}` : spoken;
+        micStatus.textContent = spoken ? `Ekledim: ${spoken}` : 'Bir şey anlayamadım, yeniden deneyebilirsiniz.';
+      });
+      recognition.addEventListener('error', () => {
+        micStatus.textContent = 'Ses alınamadı. Mikrofon iznini kontrol edip yeniden deneyin.';
+      });
+      recognition.addEventListener('end', () => micButton.classList.remove('mic-pulse'));
+    }
+  </script>
+</body>
+</html>
