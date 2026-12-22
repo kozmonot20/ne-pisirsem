@@ -10,11 +10,11 @@ app = FastAPI(title="Ne Pişirsem?", description="Malzemelerinize göre Türk ev
 templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 
 MODELS = [
-    "google/gemma-4-31b-it:free",
-    "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "google/gemma-3-27b-it:free",
+    "meta-llama/llama-3.3-70b-instruct:free",
     "openrouter/free",
 ]
-SYSTEM_PROMPT = """Sen usta bir Türk ev yemeği şefisin. Kullanıcının yazdığı malzemelerle, evde temel yağ, tuz, salça, un ve baharatların bulunduğunu varsayarak yapılabilecek en mantıklı ve birbirinden farklı 3 ev yemeği öner. Kullanıcının yazmadığı başka ana malzemeleri ekleme. Her öneride yemeğin adını, yaklaşık pişirme süresini, püf noktasını ve numaralı, adım adım tarifini samimi ve akıcı bir Türkçe ile anlat. Tarifler uygulanabilir, anlaşılır ve ev mutfağına uygun olsun. Kullanıcı yalnızca malzeme listesi yerine başka bir şey yazarsa nazikçe malzemelerini istemeye yönlendir."""
+SYSTEM_PROMPT = """Sen usta bir Türk ev yemeği şefisin. Kullanıcının yazdığı malzemelerle, evde temel yağ, tuz, salça, un ve baharatların bulunduğunu varsayarak yapılabilecek en mantıklı ve birbirinden farklı 3 ev yemeği öner. Kullanıcının yazmadığı başka ana malzemeleri ekleme. Her öneride yemeğin adını, yaklaşık pişirme süresini, püf noktasını ve numaralı, adım adım tarifini samimi ve akıcı bir Türkçe ile anlat. Tarifler uygulanabilir, anlaşılır ve ev mutfağına uygun olsun. Cevapta ** veya # gibi markdown sembolleri kullanma, temiz paragraflar ve numaralı maddeler halinde sade Türkçe yaz. Kullanıcı yalnızca malzeme listesi yerine başka bir şey yazarsa nazikçe malzemelerini istemeye yönlendir."""
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -62,6 +62,8 @@ def suggest(request: Request, ingredients: str = Form(...)):
                 {"role": "system", "content": SYSTEM_PROMPT},
                 {"role": "user", "content": f"Evdeki malzemelerim: {ingredients}"},
             ],
+            temperature=0.4,
+            max_tokens=1200,
             extra_body={"models": MODELS},
         )
         suggestions = response.choices[0].message.content
